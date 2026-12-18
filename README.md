@@ -7,9 +7,9 @@ a library that is not in the table can only be installed with `-l LINK` (unverif
 > In VotkaOS:
 > ```
 > vk list                     # what exists, versions, what you have
-> vk install hello            # download an approved library
+> vk install ascii           # download an approved library
 > vk update                   # update everything you installed
-> vk install hello -l https://example.com/hello.vkl     # any link, NOT approved (asks YES)
+> vk install ascii -l https://example.com/ascii.vkl     # any link, NOT approved (asks YES)
 > ```
 > Downloads go through `tools/vkbridge.py` on the host computer, see the VotkaOS repo.
 
@@ -49,5 +49,5 @@ Third-party authors: open a Pull Request with steps 1-4. A maintainer reads the 
 ## Test before pushing
 
 ```
-python3 tools/vkbridge.py --local .      # VotkaOS now sees this folder instead of GitHub
+python3 /path/to/Open-Source/src/tools/vkbridge.py --local .      # VotkaOS now sees this folder instead of GitHub
 ```
