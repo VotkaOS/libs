@@ -20,9 +20,7 @@ the VotkaOS screen cannot show other alphabets.
 
 | name | version | status | os | source | description |
 |------|---------|--------|----|--------|-------------|
-| hello | 1.0.0 | stable | 0.4.1 | libs | Says hello (example plugin) |
-| countdown | 1.0.0 | stable | 0.4.1 | libs | countdown N: counts down N seconds |
-| notes | 1.0.0 | stable | 0.4.1 | libs | notes [TEXT]: tiny note keeper |
+| ascii | 1.0.0 | stable | 0.4.1 | libs | ascii TEXT: prints TEXT as big ASCII letters |
 
 ### Columns
 
