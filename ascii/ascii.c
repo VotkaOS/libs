@@ -1,103 +1,134 @@
-/*
- * ascii - big ASCII text for VotkaOS
+/* ascii.c - edit the VotkaOS ASCII banner from inside the system.
  *
- * Usage:   ascii hello world
- *          ascii            (asks for the text)
- *          ascii hi > big.txt   (works with the shell's > and |)
+ *   ascii                 show the current banner
+ *   ascii set TEXT [C]    build a banner from TEXT (A-Z, max 12 letters)
+ *                         using fill character C (default #)
+ *   ascii edit            edit the banner line by line
  *
- * Build:   ./vkl-build.sh ascii.c      ->  ascii.vkl
- * Install: vk install ascii -l <link>
+ * The banner is stored in /etc/ascii.txt. The kernel prints that file
+ * at boot (if it exists), so changes stay after a reboot.
+ *
+ * Build:  ./vkl-build.sh examples/ascii.c
  */
 #include "vkl.h"
 
-VKL_PLUGIN("ascii", VK_VER(1, 0, 0), VK_VER(0, 4, 1), "big ascii text");
+VKL_PLUGIN("ascii", VK_VER(1, 0, 0), VK_VER(0, 4, 1), "edit the ASCII banner");
 
-#define PER_LINE 13   /* 13 chars * 6 columns = 78 <= 80 */
+#define BANNER "/etc/ascii.txt"
 
-/* 5x5 font, each row is 5 bits (bit 4 = leftmost pixel).
- * 0-25 = A-Z, 26-35 = 0-9, 36 = '!', 37 = '.', 38 = '-', 39 = '?', 40 = space */
-static const unsigned char F[41][5] = {
-    {0x0E,0x11,0x1F,0x11,0x11}, /* A */
-    {0x1E,0x11,0x1E,0x11,0x1E}, /* B */
-    {0x0F,0x10,0x10,0x10,0x0F}, /* C */
-    {0x1E,0x11,0x11,0x11,0x1E}, /* D */
-    {0x1F,0x10,0x1E,0x10,0x1F}, /* E */
-    {0x1F,0x10,0x1E,0x10,0x10}, /* F */
-    {0x0F,0x10,0x13,0x11,0x0F}, /* G */
-    {0x11,0x11,0x1F,0x11,0x11}, /* H */
-    {0x1F,0x04,0x04,0x04,0x1F}, /* I */
-    {0x07,0x02,0x02,0x12,0x0C}, /* J */
-    {0x11,0x12,0x1C,0x12,0x11}, /* K */
-    {0x10,0x10,0x10,0x10,0x1F}, /* L */
-    {0x11,0x1B,0x15,0x11,0x11}, /* M */
-    {0x11,0x19,0x15,0x13,0x11}, /* N */
-    {0x0E,0x11,0x11,0x11,0x0E}, /* O */
-    {0x1E,0x11,0x1E,0x10,0x10}, /* P */
-    {0x0E,0x11,0x15,0x12,0x0D}, /* Q */
-    {0x1E,0x11,0x1E,0x12,0x11}, /* R */
-    {0x0F,0x10,0x0E,0x01,0x1E}, /* S */
-    {0x1F,0x04,0x04,0x04,0x04}, /* T */
-    {0x11,0x11,0x11,0x11,0x0E}, /* U */
-    {0x11,0x11,0x11,0x0A,0x04}, /* V */
-    {0x11,0x11,0x15,0x1B,0x11}, /* W */
-    {0x11,0x0A,0x04,0x0A,0x11}, /* X */
-    {0x11,0x0A,0x04,0x04,0x04}, /* Y */
-    {0x1F,0x02,0x04,0x08,0x1F}, /* Z */
-    {0x0E,0x13,0x15,0x19,0x0E}, /* 0 */
-    {0x04,0x0C,0x04,0x04,0x0E}, /* 1 */
-    {0x0E,0x11,0x06,0x08,0x1F}, /* 2 */
-    {0x1E,0x01,0x0E,0x01,0x1E}, /* 3 */
-    {0x12,0x12,0x1F,0x02,0x02}, /* 4 */
-    {0x1F,0x10,0x1E,0x01,0x1E}, /* 5 */
-    {0x0E,0x10,0x1E,0x11,0x0E}, /* 6 */
-    {0x1F,0x01,0x02,0x04,0x04}, /* 7 */
-    {0x0E,0x11,0x0E,0x11,0x0E}, /* 8 */
-    {0x0E,0x11,0x0F,0x01,0x0E}, /* 9 */
-    {0x04,0x04,0x04,0x00,0x04}, /* ! */
-    {0x00,0x00,0x00,0x00,0x04}, /* . */
-    {0x00,0x00,0x1F,0x00,0x00}, /* - */
-    {0x0E,0x11,0x06,0x00,0x04}, /* ? */
-    {0x00,0x00,0x00,0x00,0x00}  /* space */
+/* 5x5 font, A-Z. Each row is 5 bits, the highest bit is the left pixel. */
+static const unsigned char FONT[26][5] = {
+    {0x0E,0x11,0x1F,0x11,0x11}, {0x1E,0x11,0x1E,0x11,0x1E},
+    {0x0F,0x10,0x10,0x10,0x0F}, {0x1E,0x11,0x11,0x11,0x1E},
+    {0x1F,0x10,0x1E,0x10,0x1F}, {0x1F,0x10,0x1E,0x10,0x10},
+    {0x0F,0x10,0x13,0x11,0x0F}, {0x11,0x11,0x1F,0x11,0x11},
+    {0x1F,0x04,0x04,0x04,0x1F}, {0x07,0x02,0x02,0x12,0x0C},
+    {0x11,0x12,0x1C,0x12,0x11}, {0x10,0x10,0x10,0x10,0x1F},
+    {0x11,0x1B,0x15,0x11,0x11}, {0x11,0x19,0x15,0x13,0x11},
+    {0x0E,0x11,0x11,0x11,0x0E}, {0x1E,0x11,0x1E,0x10,0x10},
+    {0x0E,0x11,0x15,0x12,0x0D}, {0x1E,0x11,0x1E,0x12,0x11},
+    {0x0F,0x10,0x0E,0x01,0x1E}, {0x1F,0x04,0x04,0x04,0x04},
+    {0x11,0x11,0x11,0x11,0x0E}, {0x11,0x11,0x11,0x0A,0x04},
+    {0x11,0x11,0x15,0x1B,0x11}, {0x11,0x0A,0x04,0x0A,0x11},
+    {0x11,0x0A,0x04,0x04,0x04}, {0x1F,0x02,0x04,0x08,0x1F}
 };
 
-static char txt[128];   /* static = zeroed, no malloc */
+static const struct vk_api *V;
+static char buf[2048], tmp[2048], in[80], num[8];
+static char a1[16], a2[16], a3[4];
 
-static int glyph(char c) {
-    if (c >= 'a' && c <= 'z') c -= 32;
-    if (c >= 'A' && c <= 'Z') return c - 'A';
-    if (c >= '0' && c <= '9') return 26 + (c - '0');
-    if (c == '!') return 36;
-    if (c == '.') return 37;
-    if (c == '-') return 38;
-    if (c == ' ') return 40;
-    return 39;          /* unknown character -> ? */
+static void cp(char *dst, const char *src, int max) {
+    int i = 0;
+    while (src && src[i] && i < max - 1) { dst[i] = src[i]; i++; }
+    dst[i] = 0;
+}
+
+static int load(void) {
+    int n = V->fread(BANNER, buf, sizeof(buf) - 1);
+    if (n < 0) { buf[0] = 0; n = 0; }
+    return n;
+}
+
+static int save(void) {
+    if (V->fwrite(BANNER, buf, vk_strlen(buf), 0) != 0) {
+        V->print("error: cannot write " BANNER " (does /etc exist?)\n");
+        return -1;
+    }
+    V->print("saved.\n");
+    return 0;
+}
+
+static void show(void) {
+    if (load() == 0) V->print("(no banner yet, try: ascii set VOTKAOS)\n");
+    else V->print(buf);
+}
+
+static void gen(const char *t, char fill) {
+    int r, i, b, k, o = 0;
+    for (r = 0; r < 5; r++) {
+        for (i = 0; t[i] && i < 12; i++) {
+            int ch = t[i];
+            if (ch >= 'a' && ch <= 'z') ch -= 32;
+            k = (ch >= 'A' && ch <= 'Z') ? ch - 'A' : -1;
+            for (b = 4; b >= 0; b--)
+                buf[o++] = (k >= 0 && ((FONT[k][r] >> b) & 1)) ? fill : ' ';
+            buf[o++] = ' ';
+        }
+        buf[o++] = '\n';
+    }
+    buf[o] = 0;
+}
+
+static void edit(void) {
+    int i, ln, cur, o, n;
+    load();
+    for (;;) {
+        V->print("\n");
+        n = 1; i = 0;
+        V->printn(n); V->print(": ");
+        while (buf[i]) {
+            V->putc(buf[i]);
+            if (buf[i] == '\n' && buf[i + 1]) { n++; V->printn(n); V->print(": "); }
+            i++;
+        }
+        V->print("\n");
+        V->ask("Line number 1-16 (0 = save and exit): ", num, sizeof(num), 0);
+        ln = vk_atoi(num);
+        if (ln <= 0 || ln > 16) break;
+        V->ask("New text: ", in, sizeof(in), 0);
+
+        o = 0; i = 0; cur = 1;
+        while (cur < ln) {                      /* lines before */
+            while (buf[i] && buf[i] != '\n') tmp[o++] = buf[i++];
+            if (buf[i] == '\n') i++;
+            tmp[o++] = '\n'; cur++;
+        }
+        for (n = 0; in[n]; n++) tmp[o++] = in[n]; /* new line */
+        tmp[o++] = '\n';
+        while (buf[i] && buf[i] != '\n') i++;   /* skip old line */
+        if (buf[i] == '\n') i++;
+        while (buf[i]) tmp[o++] = buf[i++];     /* the rest */
+        tmp[o] = 0;
+        for (i = 0; (buf[i] = tmp[i]); i++) {}
+    }
+    save();
 }
 
 int vkl_main(const struct vk_api *vk, int argc, char **argv) {
-    int n = 0, a, i, r, b, k;
-
+    V = vk;
     /* copy argv first: its memory belongs to the shell */
-    for (a = 1; a < argc; a++) {
-        if (a > 1 && n < 127) txt[n++] = ' ';
-        for (i = 0; argv[a][i] && n < 127; i++) txt[n++] = argv[a][i];
-    }
-    if (n == 0) {
-        vk->ask("text: ", txt, 127, 0);
-        n = vk_strlen(txt);
-        if (n == 0) return 1;
-    }
+    cp(a1, argc > 1 ? argv[1] : "", sizeof(a1));
+    cp(a2, argc > 2 ? argv[2] : "", sizeof(a2));
+    cp(a3, argc > 3 ? argv[3] : "", sizeof(a3));
 
-    for (i = 0; i < n; i += PER_LINE) {
-        for (r = 0; r < 5; r++) {
-            for (k = i; k < n && k < i + PER_LINE; k++) {
-                unsigned char row = F[glyph(txt[k])][r];
-                for (b = 4; b >= 0; b--)
-                    vk->putc(((row >> b) & 1) ? '#' : ' ');
-                vk->putc(' ');
-            }
-            vk->putc('\n');
-        }
-        vk->putc('\n');
+    if (a1[0] == 0) { show(); return 0; }
+    if (vk_streq(a1, "set")) {
+        if (a2[0] == 0) { V->print("usage: ascii set TEXT [C]\n"); return 1; }
+        gen(a2, a3[0] ? a3[0] : '#');
+        V->print(buf);
+        return save();
     }
-    return 0;
+    if (vk_streq(a1, "edit")) { edit(); return 0; }
+    V->print("usage: ascii | ascii set TEXT [C] | ascii edit\n");
+    return 1;
 }
