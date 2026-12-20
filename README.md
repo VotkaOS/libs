@@ -11,8 +11,7 @@ a library that is not in the table can only be installed with `-l LINK` (unverif
 > vk update                   # update everything you installed
 > vk install ascii -l https://example.com/ascii.vkl     # any link, NOT approved (asks YES)
 > ```
-> Downloads use VotkaOS's own network. VotkaOS has no TLS yet and GitHub only serves https, so set an http mirror once:
-> `vk mirror http://HOST/PATH/`  (see `src/tools/vkmirror.py` and `vkmirror.php` in the VotkaOS repo).
+> Downloads use VotkaOS's own network (HTTPS built in, nothing to run on the host computer).
 
 ## Library list
 
@@ -51,5 +50,5 @@ Third-party authors: open a Pull Request with steps 1-4. A maintainer reads the 
 
 ```
 python3 /path/to/Open-Source/src/tools/vkmirror.py --local .      # serves this folder on port 8080
-# in VotkaOS (QEMU / VirtualBox NAT):  vk mirror http://10.0.2.2:8080/
+# in VotkaOS (QEMU / VirtualBox NAT, the host is 10.0.2.2):  vk mirror http://10.0.2.2:8080/
 ```
