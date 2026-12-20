@@ -102,6 +102,14 @@ Kernel side (already included from the version that supports it): at boot the ke
 - `static` variables without an initial value are zeroed; nothing stays in memory between two runs (use `fwrite` to keep data)
 - If you need `argv`, copy it before doing anything else, its memory belongs to the shell
 
+## Libraries
+
+The approved libraries. VotkaOS reads this table to know what `vk install NAME` may install; the header row must stay exactly as it is.
+
+| name | version | status | os | source | description |
+| ---- | ------- | ------ | -- | ------ | ----------- |
+| ascii | 1.0.0 | stable | 0.4.1 | libs | edit the ASCII banner |
+
 ## Security
 
 A plugin runs in kernel mode with no protection at all and has access to the whole disk and memory. Because of this, VotkaOS recognizes two categories:
